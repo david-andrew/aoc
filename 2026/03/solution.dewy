@@ -1,16 +1,37 @@
-let p1 = (grid:array<0|1 length=[size size]>) => {
-
+let p1 = (grid:array<0|1 length=[size size]>) => {    
+    # simple brute force search
+    count = 0
+    loop r in [0..size) loop c in [0..size) if grid[r c] =? 1 {
+        k = 1
+        loop r + k <? size and c + k <? size {
+            if grid[r c+k] =? 1 and grid[r+k c] =? 1 and grid[r+k c+k] =? 1 count += 1
+            k += 1
+        }
+    }
+    printl"p1={count}"
 }
+
+
 let p2 = (grid:array<0|1 length=[size size]>) => {
-
+    # another brute force search
+    count = 0
+    loop r in [0..size) loop c in [0..size) if grid[r c] =? 1 {
+        Δr = 0
+        loop Δr <=? c and r + Δr + 1 <? size {
+            Δc = 1
+            loop c + Δc <? size and r + Δr + Δc <? size {
+                if grid[r+Δr c+Δc] =? 1 and grid[r+Δc c-Δr] =? 1 and grid[r+Δr+Δc c+Δc-Δr] =? 1 count += 1
+                Δc += 1
+            }
+            Δr += 1
+        }
+    }
+    printl"p2={count}"
 }
 
-#had to give up on having a reusable function create the grid
-# let get_grid = <size>():> array<0|1 length=[size size]> => {
-#     # size comes from lines.length and lines[0].length
-#     # also would be cool if the get_grid type signature could say things like "size is at least 3", etc. i.e. size could have refinements
-# }
+
 let main = () => {
+    # read the grid in from input
     lines = p'input'.read_text.trim.split or_throw
     size = lines.length
     $runtime_assert size >? 0 and size*size <? int64.max and all([loop line in lines line.length =? size])  # the `all(...)` here wouldn't let me have just loop without wrapping it in `[]`
@@ -25,64 +46,23 @@ let main = () => {
             }
         }
     }
-
+    # technically I think a really ideal approach might be something more like 
+    # 1. loading the string from input
+    # 2. getting NDArray<char length=[size size]> ()    # also dewy probably should have `char` which is a shorthand for the type `string<length=1>`
+    # 3. some sort of grid[string_grid .=? '#'] = 1   # though also would need to verify the `string_grid .=? '.'` is all the remaining spots
+    #{
+        to_chars = (s:string):> array<string<length=?1>> => [loop c in s {$runtime_assert c.length =? 1 c}]   # consider making this a language/prelude provided function
+        string_grid = [loop line in lines line.to_chars .=? '#'].flatten.reshape(size size) or_throw
+        grid = zeros(size size)
+        grid[string_grid] = 1
+        # could do extra checks on the input to verify all of the `'.'` spaces are exactly not the ones that were `'#'`, and nothing else made it in
+        # or could just trust the input
+    }#
     p1(grid) or_throw;
     p2(grid) or_throw;
-    printl"DONE"
 }
 
 
 
 
-
-
-
-
-
-
-# let p1 = (grid:array<0|1 length=[size size]> size:int) => {
-#     count = 0
-#     loop r in [0..size) loop c in [0..size) if grid[r c] =? 1 {
-#         k = 1
-#         loop r + k <? size and c + k <? size {
-#             if grid[r c+k] =? 1 and grid[r+k c] =? 1 and grid[r+k c+k] =? 1 count += 1
-#             k += 1
-#         }
-#     }
-#     printl"p1={count}"
-# }
-
-
-# let p2 = (grid:array<0|1 length=[size size]> size:int) => {
-#     count = 0
-#     loop r in [0..size) loop c in [0..size) if grid[r c] =? 1 {
-#         dr = 0
-#         loop dr <=? c and r + dr + 1 <? size {
-#             dc = 1
-#             loop c + dc <? size and r + dr + dc <? size {
-#                 if grid[r+dr c+dc] =? 1 and grid[r+dc c-dr] =? 1 and grid[r+dr+dc c+dc-dr] =? 1 count += 1
-#                 dc += 1
-#             }
-#             dr += 1
-#         }
-#     }
-#     printl"p2={count}"
-# }
-
-# let main = () => {
-#     $runtime_checks   # reshape(cells size size) can't be proven yet: a compiler gap, already reported
-#     lines = p'input'.read_text.trim or_throw .split
-#     $runtime_assert lines.length >? 0
-#     size = lines[0].length
-#     $runtime_assert size =? lines.length
-#     $runtime_assert size*size <? int64.max
-#     let cells:array<0|1> = fill(0 size*size)
-#     let grid:array<0|1 length=[size size]> = reshape(cells size size)
-#     loop r in [0..size) {
-#         row = lines[r].chars
-#         $runtime_assert row.length =? size
-#         loop c in [0..size) if row[c] =? '#' grid[r c] = 1
-#     }
-#     p1(grid size)
-#     p2(grid size)
-# }
+to_chars = (s:string):> array<string<length=?1>> => [loop c in s {$runtime_assert c.length =? 1 c}]
