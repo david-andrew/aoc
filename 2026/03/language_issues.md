@@ -109,13 +109,80 @@ We might refine this styling more later, e.g. having the option to print everyth
 
 
 
+```dewy
+let p1 = (grid:array<0|1 length=[size size]>) => {
+    printl"size={size}"
+}
+```
+nothing wrong here. it's actually pretty cool that `size` is in scope here/this works and prints correctly! not sure if that was intended behavior or not, but if not, let's systematize it
+one minor issue with the extension, I see it annotating the type on the first `size`, but not the second one in the function signature, i.e. it shows: `let p1 = (grid:array<0|1 length=[size: int64 size]>) => {` though maybe would be better to show `let p1 = (grid:array<0|1 length=[size:int64 size:int64]>) => {`? seems the behavior is because it's the same variable; not sure if there's an obvious better/more ergonomic display that helps indicate it's the same variable
 
-<!-- TODO: note if passing `size` to p1/p2 was necessary or not. if it is necessary, say how it's real dumb -->
+
+
+```dewy
+let p2 = (grid:array<0|1 length=[size size]>) => {
+    count = 0
+    loop r in [0..size) loop c in [0..size) if grid[r c] =? 1 {
+        Δr = 0
+        loop Δr <=? c and r + Δr + 1 <? size {
+            Δc = 1
+            loop c + Δc <? size and r + Δr + Δc <? size {
+                if grid[r+Δr c+Δc] =? 1 and grid[r+Δc c-Δr] =? 1 and grid[r+Δr+Δc c+Δc-Δr] =? 1 count += 1
+                Δc += 1
+            }
+            Δr += 1
+        }
+    }
+    printl"p2={count}"
+}
+```
+would be cool if the dewy extension made it easy to insert symbols (especially those that are allowed identifiers). E.g. "rename symbol" worked, but I had to go to the internet and copy the `Δ`. Do a little thinking about the user experience for how this might work. e.g. sometimes they might just want to insert a symbol at the character, but other times they might want to copy a symbol into the clipboard. it could plausibly just be a list of buttons for each of the symbols and it pastes it into whatever current context (including stuff like "rename symbol", etc.), or idk--figure out what would be most ergonomic
 
 
 
+```dewy
+printl"{"#....#####...." .=? "#"}"
+```
+
+this does not have the behavior I would expect. I want to do an elementwise comparison to see which spots in the bigger string match some character. I would expect back an array of bool, but this returns only a single bool. Is there some way to convert a string into an `array<char>` (noting that char should mostly just be a shorthand for `string<length=1>`)? I think that would solve a lot of this, perhaps `"#....#####...." as array<char>` ? or perhaps it could just be a member method on strings? I can see how allowing `"#....#####...." .=? "#"` directly on strings could maybe be a bit ambiguous, though what are you alls design ideas around this?
 
 
+
+```dewy
+to_chars = (s:string):> array<string<length=?1>> => [loop c in s c]
+```
+this was complaining about `c` not necessarily being length 1. also it didn't want to let me spell the return type as `array<string<length=1>>`, it required it to be `length=?1`. I think the refinement system should support both since `length` is a member of string
+
+
+```dewy
+string_grid = [loop line in lines line.to_chars .=? '#'].flatten.reshape(size size)
+```
+was getting a little tricky to turn the `array<array<bool>>` into an `NDArray<bool length=[size size]>`. Here it was complaining that reshape couldn't prove that the shapes of all the rows matched up. interestingly this is a case where I probably would liked to have opted into it returning an error that I could throw rather than it being a compiletime error. perhaps reshape could take a parameter that switches between it being a compiletime error and it returning an error? something to the effect of `reshape = <T U>(arr:array<T length=U> ...dims:array<int<(>?0)> a=>prod(a)=?U> on_dim_mismatch:comptime_error|error=comptime_error) => { ... }` ... this is really notional and not quite correct, e.g. somehow on_dim_mismatch needs to be looking at the dims. perhaps it's actually multiple overloads?
+```dewy
+reshape = <T U>(arr:array<T length=U> ...dims:array<int<(>?0)> a=>prod(a)=?U> on_dim_mismatch='compiletime_error'):> array<T length=dims> => { ... }   # this version at compiletime requires the dimensions to match
+reshape &= <T U>(arr:array<T length=U> ...dims:array<int<(>?0)>> on_dim_mismatch:'runtime_error'):> array<T length=dims>|DimensionMismatchError => {
+    if dims.prod not=? U return DimensionMismatchError[array=array dims=dims]
+    ...
+}
+
+# then you can call like
+arr = [0 1 0 1 0 1 0 0 0 0 0 1 1 1 1 1 0 0 0 1 0 1 1 1]
+arr.reshape(2 3 4)   # works fine   # default is on_dim_mismatch='compiletime_error'
+arr.reshape(2 4 5)   # compiletime error
+arr.reshape(2 4 5 on_dim_mismatch='runtime_error')  # returns DimensionMismatchError[...]
+```
+this is vaguely the direction I think about it. though this also feels a bit like I'm causing it via side effects rather than more directly stating it, though I'm not sure there's an obvious dewy way to directly spell this out, so perhaps spelling it out by the two overloads is the right way to do it
+
+Also though, I definitley shouldn't have had to done flatten then reshape, I think there should be like `stack` which lets you combine a bunch of (ND)arrays along a new axis (or if you/reviewers think there's a more dewy-esque way to spell it)
+
+
+
+```dewy
+    string_grid = [loop line in lines line.to_chars .=? '#'].flatten
+    $runtime_assert string_grid.length =? size*size
+    string_grid = string_grid.reshape(size size)
+```
+it was really fighting me complaining that I couldn't do the reshape...
 
 --------------------------------------------------------
 
