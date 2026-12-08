@@ -1,0 +1,39 @@
+color:type = 'r'|'o'|'y'|'g'|'b'|'v'
+
+minprogsize = (line:string) => {
+    $sizes_loop
+    loop size in 1..line.length {
+        pattern: array<color?> = [loop _ in 1..size none]
+        loop i in 0,size..int64.max and i <? line.length {  #it's dumb i had to set the upper bound as int64.max
+            if i<?0 return error"impossible value for i"  # really dumb that sometimes I need this and sometimes I don't depending on other unrelated stuff working or not
+            loop i₀ in 0.. and pc in pattern and c in line[i..] {
+                if c isnt? color and c not=? '?' return error'unexpected value in line: {c}'
+                if c =? '?' continue
+                $runtime_assert c is? color # dumb the inverted c isnt? color above doesn't make this unnecessary
+                if pc is? none pattern[i₀] = c
+                else if pc not=? c continue $sizes_loop
+            }
+        }
+        return pattern.length
+    }
+    return error"this should be algorithmically unreachable"
+}
+
+
+
+p1 = () => {
+    lines = p'input'.read_text.trim.split'\n' or_throw
+    total = [loop line in lines minprogsize(line) or_throw].sum
+    printl'total={total}'
+}
+
+p2 = () => {
+    barcode = p'input'.read_text.trim.split'\n'.join or_throw
+    total = minprogsize(barcode) or_throw
+    printl"total={total}"
+}
+
+main = () => {
+    p1() or_throw;
+    p2() or_throw;
+}
