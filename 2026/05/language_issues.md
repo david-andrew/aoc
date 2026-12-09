@@ -100,3 +100,12 @@ here it was complaining when I didn't have `else` for each of the following ifs.
 set[loop aᵢ in actions loop aⱼ in actions loop aₖ in actions [0] |> aᵢ |> aⱼ |> aₖ |> as_number].sum
 ```
 sets should support `.sum` and related. I think perhaps most containers should support those methods. perhaps even iterables and ranges and others?
+
+
+
+
+
+
+really wishing I had ability to do the equivalent of `python -i` (i.e. execute my script and then drop me into the repl with everything it declared/did already)
+also wish I had some sort of like pdb.set_trace() equivalent where it would drop me into the repl at that point with that stuff
+---> technically I presume breakpoints and debugger stuff could do that, but it wasn't really working with my editor when I tried, and I hate flaky debugger setup; it's the absolute worst programmer ergonomics
