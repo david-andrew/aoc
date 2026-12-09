@@ -1,0 +1,62 @@
+
+
+actions_lines = p'input'.read_text.trim.split' ' or_throw
+actions:array<(Digits):>Digits> = [
+    loop line in actions_lines {
+        if '*' in? line {
+            $runtime_assert line.length =? 4
+            @mul(x=int(line[2]) or_throw)
+        }
+        else if '/' in? line {
+            $runtime_assert line.length =? 4
+            x = int(line[2]) or_throw
+            $runtime_assert x >? 0  # technically since we're only taking a single digit from the line and converting it to int, it has to be positive. but it complained when I did `x not=? 0`
+            @div(x=x)
+        }
+        else if '>' in? line {
+            $runtime_assert line.length =? 6
+            @A2B(
+                target=int(line[1]) or_throw
+                replacement=int(line[4]) or_throw
+            )
+        }
+        else if 'oct' in? line @oct
+        else if 'bksp' in? line @bksp
+        else { $runtime_assert line.length =? 3 @append(x=int(line[1]) or_throw) }
+
+    }
+]
+# printl'{actions_lines}'
+# loop action in actions printl'{@action}'
+answer = [set[loop aᵢ in actions loop aⱼ in actions loop aₖ in actions [0] |> aᵢ |> aⱼ |> aₖ |> as_number]...].sum
+printl'answer={answer}'
+
+Digits:type = array<int length>=?1>
+as_number = (digits:Digits) => [loop pow in 0.. and digit in digits digit*10^pow].sum
+# would be cool to be able to do something like 10.^[1..] for successive powers of 10
+as_digits = (x:int base:int<(>?0)>=10):>Digits => {res = if x>?0 [loop x >? 0 (x%base x//=base)] else [0] $runtime_assert res.length>=?1 res} # really dumb I needed this runtime assert
+mul = (digits:Digits x:int):>Digits => as_number(digits) * x |> as_digits
+div = (digits:Digits x:int<(>?0)>):>Digits => as_number(digits) // x |> as_digits
+oct = (digits:Digits):>Digits => as_digits(as_number(digits) base=8)  # syntax gap, wanted a way to do `|>` instead of nested call(inner() ...), but can't do it if you have `(... base=8), you have to have `8` by itself/not named. I think we could support named arguments in pipes like that
+bksp = (digits:Digits):>Digits => if digits.length =? 1 [0] else digits[1..]
+append = (digits:Digits x:int):>Digits => [x digits...]
+A2B = (digits:Digits target:int replacement:int):>Digits => [loop digit in digits if digit =? target replacement else digit]
+
+
+# actions:array<():>void> = []
+    
+    # actions = () => []
+
+
+
+# really wishing I had ability to do the equivalent of `python -i` (i.e. execute my script and then drop me into the repl with everything it declared/did already)
+# also wish I had some sort of like pdb.set_trace() equivalent where it would drop me into the repl at that point with that stuff
+# ---> technically I presume breakpoints and debugger stuff could do that, but it wasn't really working with my editor when I tried, and I hate flaky debugger setup; it's the absolute worst programmer ergonomics
+printl"{as_digits(123456)}"
+printl"{123456 |> as_digits |> as_number}"
+printl"{
+    ([1] 10) |> mul |> as_number
+}"
+printl"{
+    123 |> as_digits |> oct |> oct  |> @A2B(target=5 replacement=9) |> as_number
+}"
