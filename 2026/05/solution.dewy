@@ -67,21 +67,22 @@ p1 = () => {
 
 }
 p2 = () => {
-    actions = get_actions or_throw # add no-op so we can simulate 
-    results = set[loop presses in 0..4 {
-        action_sequences = arrangements(actions presses)
-        loop sequence in action_sequences {
-            cur:Digits = [0]
-            loop action in sequence {
-                next = action(cur)
-                if next.length >? 4 continue
-                cur = next
-            }
-            cur |> as_number
+    actions = get_actions or_throw
+    # any number of presses; a press that would show more than 4 digits does nothing
+    let found:set<int> = set[0]
+    let pending:array<int> = [0]
+    loop pending.length >? 0 {
+        cur = as_digits(pending.pop())
+        loop action in actions {
+            next = action(cur)
+            if next.length >? 4 continue
+            n = as_number(next)
+            if n in? found continue
+            found.push(n)
+            pending.push(n)
         }
-        
-    }]
-    printl"answer={[results...].sum}"
+    }
+    printl"answer={[found...].sum}"
 }
 main = () => {
     p1() or_throw;
