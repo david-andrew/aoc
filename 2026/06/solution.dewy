@@ -1,0 +1,95 @@
+id:type = int<(>?0)>
+
+
+str2id = (s:string):>id|error => {
+    i = int(s) or_throw
+    if i not >? 0 return error'invalid value for id: {i}'
+    i
+}
+
+main = () => {
+    links:dict<id set<id>> = []
+    lines = p'input'.read_text.trim.split'\n' or_throw
+    loop line in lines {   # I do appreciate how you can't iterate over something with error's as alternatives. it's a nice break point to make you go back and handle errors of things you've loaded
+        parts = line.split'-'
+        $runtime_assert parts.length =? 2
+        (l r) = parts
+        node = str2id(l) or_throw
+        if node not in? links links[node] = []
+        loop target_str in r.trim.split',' {
+            target = str2id(target_str) or_throw
+            links[node].push(target)
+            if target not in? links links[target] = []
+            links[target].push(node)
+        }
+    }
+    start:id|none = none
+    start_targets:array<id length=2>|none=none 
+    loop (source targets) in links {
+        if targets.length =? 2 { 
+            # printl'{source}->{targets}'
+            start = source
+            start_targets = [targets...]
+            break
+        }
+    }
+    if start is? none return error"no corners found in input"
+    if start_targets is? none return error"that didn't work"
+    
+    # count number of targets with 3 (i.e. edges)
+    num_edges = [loop targets in links.values if targets.length =? 3 true].length
+    $runtime_assert num_edges % 4 =? 0, "unexpected number of edges. should be multiple of 4, got {num_edges}"
+    printl'num_edges={num_edges}'
+    width = num_edges // 4
+    printl'width={width}'
+    visited:set<id> = []
+    cur:id = start
+    
+    # get next until width//2
+    loop _ in 0..width//2 {
+        printl"cur={cur}"
+        $runtime_assert cur in? links
+        cur_targets = links[cur]
+        next2:array<id> = []
+        loop cur_target in cur_targets if cur_target not in? visited next2.push(cur_target)
+        $runtime_assert next2.length =? 2
+        $runtime_assert next2[0] in? links and next2[1] in? links
+        intersect = links[next2[0]] & links[next2[1]]
+        $runtime_assert intersect.length =? 2
+        a = intersect.pop
+        $runtime_assert intersect.length =? 1 # this absolutely should not be necessary....
+        if a =? cur a = intersect.pop
+        visited.push(next2[0])
+        visited.push(next2[1])
+        cur = a
+    }
+    printl'final={cur}'
+
+
+
+    # frontier:array<id> = [start]
+    # visited:set<id> = []
+    # finish:id|none = none
+    # $outer
+    # loop frontier.length >? 0 {
+    #     cur = frontier.pop
+    #     visited.push(cur)
+    #     $runtime_assert cur in? links, "this should never fail... would prefer types be able to track this somehow"
+    #     targets = links[cur]
+    #     loop target in targets {
+    #         $runtime_assert target in? links
+    #         target_targets = links[target]
+    #         if target_targets.length =? 2 and target not=? start {
+    #             finish = target
+    #             break $outer
+    #         }
+    #         if target_targets.length >? 3 continue
+    #         if target not in? visited frontier.push(target)
+    #     }
+    # }
+    # if finish is? none return error"no matching corner found"
+    
+    # printl"start={start}, finish={finish}"
+
+
+}
